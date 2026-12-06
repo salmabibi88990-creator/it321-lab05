@@ -1,7 +1,26 @@
-| # | What I saw | Cause | Fix |
-|---|-----------|-------|-----|
-| 1 | Every request hangs (no response) | logger never calls next() | Add next() |
-| 2 | GET /books returns 404 "Route not found" | 404 handler is before the routes | Move it to the end |
-| 3 | GET /books/1 gives "Book not found" | req.params.bookId is undefined (route uses :id) | Use req.params.id |
-| 4 | POST /books with {} crashes / "headers already sent" | No return after sending 400 | Add return |
-| 5 | POST /books with valid JSON: req.body is undefined, error | express.json() is after the routes | Put app.use(express.json()) before routes |
+# Bug Hunt Notes
+
+## Bug 1: Request never finishes
+What I saw: GET /books kept loading. No response came.
+Cause: The logger middleware did not call next(), so the request stopped there.
+Fix: Added next(); inside the logger after console.log.
+
+## Bug 2: Every route gives 404
+What I saw: GET /books returned 404 "Route not found".
+Cause: The 404 handler was written before the routes. Express reads code from top to bottom, so it stopped at the 404 handler.
+Fix: Moved the 404 handler to the end of the file, before app.listen.
+
+## Bug 3: Book not found for a valid id
+What I saw: GET /books/1 returned 404 "Book not found".
+Cause: The route uses :id, but the code used req.params.bookId, which is undefined.
+Fix: Changed it to req.params.id.
+
+## Bug 4: Server error on POST
+What I saw: POST /books with a title gave a 500 error. Terminal said req.body is undefined.
+Cause: express.json() was written after the routes, so the JSON body was never read.
+Fix: Moved app.use(express.json()) above the routes.
+
+## Bug 5: Book saved without a title
+What I saw: POST /books with {} gave 400, but the terminal showed "headers already sent". GET /books then showed a book with no title.
+Cause: There was no return after sending the 400 response, so the code kept running.
+Fix: Added return before res.status(400).json(...).
